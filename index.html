@@ -68,6 +68,9 @@ table th, table td {
 .stats-badge {
     font-size: 0.9rem;
 }
+.filter-actions {
+    min-width: 140px;
+}
 </style>
 </head>
 <body>
@@ -126,6 +129,12 @@ table th, table td {
             <option value="50">50</option>
             <option value="100">100</option>
         </select>
+    </div>
+
+    <div class="col-md-auto mt-3 mt-md-4">
+        <button class="btn btn-outline-secondary filter-actions" type="button" onclick="resetFilters()" aria-label="Reset all filters">
+            Reset filters
+        </button>
     </div>
 </div>
 
@@ -212,11 +221,19 @@ function updateStats() {
     const total = allCountries.length;
     const filtered = filteredCountries.length;
     const statsLabel = document.getElementById('statsLabel');
+
+    if (!filtered) {
+        statsLabel.textContent = `Showing 0 of ${total} countries`;
+        return;
+    }
+
+    const start = (currentPage - 1) * pageSize + 1;
+    const end = Math.min(start + pageSize - 1, filtered);
     
     if (filtered === total) {
-        statsLabel.textContent = `Showing ${total} countries`;
+        statsLabel.textContent = `Showing ${start}-${end} of ${total} countries`;
     } else {
-        statsLabel.textContent = `Showing ${filtered} of ${total} countries`;
+        statsLabel.textContent = `Showing ${start}-${end} of ${filtered} filtered countries (from ${total})`;
     }
 }
 
@@ -274,7 +291,18 @@ function filterData() {
         
         // Search filter
         const countryName = (country.name?.common || '').toLowerCase();
-        const searchMatch = !searchTerm || countryName.includes(searchTerm);
+        const capital = (country.capital || []).join(' ').toLowerCase();
+        const currencyObj = country.currencies ? Object.values(country.currencies)[0] : null;
+        const currencyName = (currencyObj?.name || '').toLowerCase();
+        const currencySymbol = (currencyObj?.symbol || '').toLowerCase();
+        const languages = country.languages ? Object.values(country.languages).join(' ').toLowerCase() : '';
+
+        const searchMatch = !searchTerm
+            || countryName.includes(searchTerm)
+            || capital.includes(searchTerm)
+            || currencyName.includes(searchTerm)
+            || currencySymbol.includes(searchTerm)
+            || languages.includes(searchTerm);
         
         return continentMatch && searchMatch;
     });
@@ -285,6 +313,23 @@ function filterData() {
     }
     
     currentPage = 1;
+    updateStats();
+    renderTable();
+    renderPagination();
+}
+
+function resetFilters() {
+    document.getElementById('continentSelect').value = '';
+    document.getElementById('searchBox').value = '';
+    document.getElementById('pageSizeSelect').value = PAGE_SIZE_DEFAULT;
+
+    pageSize = PAGE_SIZE_DEFAULT;
+    sortColumn = null;
+    sortDirection = 'asc';
+    filteredCountries = allCountries.slice();
+    currentPage = 1;
+
+    updateSortIndicators();
     updateStats();
     renderTable();
     renderPagination();
@@ -425,6 +470,7 @@ function initTableSorting() {
             }
             applySort();
             currentPage = 1;
+            updateStats();
             renderTable();
             renderPagination();
         };
@@ -526,6 +572,7 @@ function goToPage(page) {
     if (page < 1 || page > totalPages) return;
     
     currentPage = page;
+    updateStats();
     renderTable();
     renderPagination();
     
@@ -537,6 +584,7 @@ function changePageSize() {
     const newSize = parseInt(document.getElementById('pageSizeSelect').value);
     pageSize = newSize;
     currentPage = 1;
+    updateStats();
     renderTable();
     renderPagination();
 }
